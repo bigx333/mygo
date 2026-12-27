@@ -113,3 +113,23 @@ func TestCodeEditorEditMenuShows(t *testing.T) {
 		}
 	}
 }
+
+// Cutting to the end of the line copies what it takes: the selection, if
+// there is one.
+func TestCutToLineEndCopiesWhatItTakes(t *testing.T) {
+	for _, c := range []struct{ text, clip, want string }{
+		{"one| two\nthree", " two", "one|\nthree"},
+		{"one|\nthree", "\n", "one|three"},
+		{"[one] two", "one", "| two"},
+		{"a [b\nc] d", "b\nc", "a | d"},
+	} {
+		ct := newEditorTest(t, "", c.text)
+		ct.tt.SetClipboard("")
+		ct.st.ed.run(CutToLineEnd)
+		ct.tt.Frame()
+		if got := ct.tt.Clipboard(); got != c.clip {
+			t.Errorf("%q: copied %q, want %q", c.text, got, c.clip)
+		}
+		ct.want(c.want)
+	}
+}

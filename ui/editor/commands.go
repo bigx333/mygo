@@ -248,9 +248,14 @@ func (ed *editor) run(cmd Command) bool {
 			return r.LineEnd(r.LineOf(s.head))
 		})
 	case CutToLineEnd:
-		// As Emacs: the rest of the line, or its newline.
+		// As Emacs: the rest of the line, or its newline. What is selected
+		// goes instead, as with the other deletions.
 		var cut []string
 		for _, s := range ed.sels {
+			if !s.empty() {
+				cut = append(cut, r.Slice(s.start(), s.end()))
+				continue
+			}
 			end := r.LineEnd(r.LineOf(s.head))
 			if end == s.head {
 				end = min(r.Len(), end+1)
