@@ -3,6 +3,7 @@ package terminal
 import (
 	"math"
 	"strings"
+	"unicode"
 
 	"github.com/egoist/mygo/plugins/terminal/internal/vt"
 )
@@ -18,10 +19,16 @@ type promptRow struct {
 }
 
 // newPromptRow makes a promptRow of a row's text and columns, as
-// vt.Terminal.RowText returns them.
+// vt.Terminal.RowText returns them. What takes no width of its own in a
+// cell, as an accent on a letter or the joiner of an emoji, is no
+// character of the row: shells move over it with what it is on.
 func newPromptRow(text []rune, cols []int, wrap bool) promptRow {
-	r := promptRow{cols: cols, wrap: wrap}
+	r := promptRow{cols: make([]int, 0, len(cols)), wrap: wrap}
 	for i, c := range text {
+		if i > 0 && cols[i] == cols[i-1] && unicode.In(c, unicode.Mn, unicode.Me, unicode.Cf) {
+			continue
+		}
+		r.cols = append(r.cols, cols[i])
 		if c != ' ' {
 			r.end = cols[i] + 1
 		}

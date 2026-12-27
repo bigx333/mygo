@@ -161,3 +161,18 @@ func TestAltClickWithoutShellIntegration(t *testing.T) {
 		t.Errorf("Alt+click sent %q", got)
 	}
 }
+
+// A letter and its marks, and what an emoji joins, are one step for the
+// shell where they take no width of their own.
+func TestPromptArrowsOverMarks(t *testing.T) {
+	// "$ é x" and the family of two, each in its cells: the text and
+	// the column of each of its runes, as vt.Terminal.RowText returns them.
+	marks := newPromptRow([]rune("$ e\u0301 x"), []int{0, 1, 2, 2, 3, 4}, false)
+	if got, want := string(promptArrows([]promptRow{marks}, 5, 0, 2, 0, false)), strings.Repeat("\x1b[D", 3); got != want {
+		t.Errorf("over an accent: sent %q, want %q", got, want)
+	}
+	family := newPromptRow([]rune("$ \U0001F468\u200D\U0001F469 x"), []int{0, 1, 2, 2, 2, 4, 5}, false)
+	if got, want := string(promptArrows([]promptRow{family}, 6, 0, 2, 0, false)), strings.Repeat("\x1b[D", 4); got != want {
+		t.Errorf("over a joiner: sent %q, want %q", got, want)
+	}
+}
