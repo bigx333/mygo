@@ -96,3 +96,31 @@ func TestTextInputArrowsMoveVisually(t *testing.T) {
 		}
 	}
 }
+
+// Left and Right leave a selection at its start and its end, also where it
+// goes from the end of a line to the start of the next that the text wraps
+// onto.
+func TestArrowsLeaveASelectionAcrossAWrap(t *testing.T) {
+	const words = "one two three four five six seven eight"
+	v := NewSignal(words)
+	tt := NewTester(func() {
+		TextArea(v).Label("field").AutoFocus().Style(style.Width(150), style.Height(200))
+	}, 400, 300)
+	ed := editOf(t, tt, "field")
+	l, _, _ := ed.position(0, 0)
+	if len(l.Lines) < 2 {
+		t.Fatal("the text does not wrap")
+	}
+	at := l.Lines[1].Start
+	from, to := at-3, at+2
+	for _, sel := range [][2]int{{from, to}, {to, from}} {
+		for key, want := range map[Key]int{KeyLeft: from, KeyRight: to} {
+			tt.e.handle(func() { ed.setSelection(sel[0], sel[1]) })
+			tt.Frame()
+			tt.Key(0, key)
+			if ed.caret != want || ed.anchor != want {
+				t.Errorf("selected %v, key %v: the caret is at %d (anchor %d), want %d", sel, key, ed.caret, ed.anchor, want)
+			}
+		}
+	}
+}

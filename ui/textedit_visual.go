@@ -116,6 +116,14 @@ func (ed *textEdit) collapseVisual(direction int) text.CaretPosition {
 	}
 	l, pa, start := ed.position(a.Index, a.Affinity)
 	pz := text.CaretPosition{Index: z.Index - start, Affinity: z.Affinity}
+	if la, lz := l.CaretLine(pa), l.CaretLine(pz); la != lz {
+		// Across lines the edges are the first and the last, wherever on
+		// their lines they are.
+		if (la < lz) == (direction < 0) {
+			return a
+		}
+		return z
+	}
 	ax, _, _ := l.CaretAt(pa)
 	zx, _, _ := l.CaretAt(pz)
 	if (ax < zx) == (direction < 0) {
