@@ -201,6 +201,14 @@ func (p *Painter) ringAround(id nodeID, r Rect, radii [4]float32) {
 	if o.W <= 0 || o.H <= 0 {
 		return
 	}
+	// Of an element as wide or as high as what clips it, as a row of a
+	// list, both sides would be cut off: they go inside.
+	if c := p.clip; r.X >= c.X && r.X+r.W <= c.X+c.W && o.X < c.X && o.X+o.W > c.X+c.W {
+		o.X, o.W, d = c.X, c.W, min(d, 0)
+	}
+	if c := p.clip; r.Y >= c.Y && r.Y+r.H <= c.Y+c.H && o.Y < c.Y && o.Y+o.H > c.Y+c.H {
+		o.Y, o.H, d = c.Y, c.H, min(d, 0)
+	}
 	for i, v := range radii {
 		if v > 0 {
 			radii[i] = max(v+d, 0)

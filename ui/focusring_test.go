@@ -123,3 +123,38 @@ func TestDimDisabled(t *testing.T) {
 		}
 	}
 }
+
+// The ring of an element as wide as the box that clips it, as a row of a
+// list, keeps its sides: they go inside, where nothing cuts them off.
+func TestFocusRingAsWideAsItsClip(t *testing.T) {
+	red := color.RGBA{255, 0, 0, 255}
+	tt := NewTester(func() {
+		th := *LightTheme()
+		th.Background, th.Focus = style.RGB(255, 255, 255), style.RGB(255, 0, 0)
+		Current().SetTheme(&th)
+		Column().Style(style.Padding(20)).Children(func() {
+			Column().Style(style.Width(60), style.Height(60), style.Padding(20, 0), style.Overflow(style.Clip)).Children(func() {
+				Box().Style(style.Width(60), style.Height(20)).Focusable().OnClick(func() {}).Label("row")
+			})
+		})
+	}, 100, 100)
+	tt.Key(0, KeyTab)
+	img := tt.Image()
+	var cols, rows []int
+	for x := range 100 {
+		if img.RGBAAt(x, 50) == red {
+			cols = append(cols, x-20)
+		}
+	}
+	for y := range 100 {
+		if img.RGBAAt(50, y) == red {
+			rows = append(rows, y-40)
+		}
+	}
+	if want := []int{0, 1, 58, 59}; !slices.Equal(cols, want) {
+		t.Errorf("the ring's sides cover columns %v, want %v", cols, want)
+	}
+	if want := []int{-3, -2, 21, 22}; !slices.Equal(rows, want) {
+		t.Errorf("its top and bottom cover rows %v, want %v", rows, want)
+	}
+}
