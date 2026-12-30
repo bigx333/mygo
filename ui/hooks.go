@@ -88,6 +88,9 @@ type TextInputState struct {
 	Text       string
 	Start, End int
 	Multiline  bool
+	// Verbatim says that what is typed is no prose, as a shell's commands: an
+	// on-screen keyboard neither capitalizes nor corrects it.
+	Verbatim bool
 }
 
 // compositionRefuser is a TextClient that may refuse what an input
@@ -117,8 +120,11 @@ func (c textClient) pointerOver(x, y float32) style.CursorShape {
 }
 func (c textClient) inputState() platform.TextInputState {
 	s := c.tc.TextInputState()
-	return platform.TextInputState{Active: true, Caret: rectF(s.Caret), Text: s.Text, Start: s.Start, End: s.End,
-		Traits: platform.TextTraits{Multiline: s.Multiline}}
+	traits := platform.TextTraits{Multiline: s.Multiline}
+	if s.Verbatim {
+		traits.Capitalize, traits.Autocorrect = platform.CapitalizeNone, platform.AutocorrectOff
+	}
+	return platform.TextInputState{Active: true, Caret: rectF(s.Caret), Text: s.Text, Start: s.Start, End: s.End, Traits: traits}
 }
 
 // TextClient makes the element an editor that input methods type into,

@@ -1348,7 +1348,7 @@ func (v *view) TextInputState() ui.TextInputState {
 	b := v.root.Bounds()
 	r.X += b.X
 	r.Y += b.Y
-	return ui.TextInputState{Caret: r}
+	return ui.TextInputState{Caret: r, Verbatim: true}
 }
 
 // PrimarySelectionText returns the terminal's selection for the system PRIMARY.
