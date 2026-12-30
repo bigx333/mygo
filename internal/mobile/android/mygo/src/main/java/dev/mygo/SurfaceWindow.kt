@@ -798,6 +798,8 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
             "phone" -> InputType.TYPE_CLASS_PHONE
             "email" -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
             "url" -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            // Keyboards suggest words in spite of TYPE_TEXT_FLAG_NO_SUGGESTIONS, but not here.
+            "verbatim" -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
             else -> InputType.TYPE_CLASS_TEXT
         }
         if (c.secure) {

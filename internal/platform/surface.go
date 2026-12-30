@@ -485,6 +485,7 @@ const (
 	KeyboardSearch
 	// KeyboardASCII requests a keyboard capable of entering ASCII characters.
 	KeyboardASCII
+	KeyboardVerbatim // text that is no prose: without suggestions
 )
 
 // ASCII reports whether the kind starts in alphanumeric mode on desktops

@@ -89,7 +89,7 @@ type TextInputState struct {
 	Start, End int
 	Multiline  bool
 	// Verbatim says that what is typed is no prose, as a shell's commands: an
-	// on-screen keyboard neither capitalizes nor corrects it.
+	// on-screen keyboard neither capitalizes nor corrects it, nor suggests words.
 	Verbatim bool
 }
 
@@ -122,7 +122,7 @@ func (c textClient) inputState() platform.TextInputState {
 	s := c.tc.TextInputState()
 	traits := platform.TextTraits{Multiline: s.Multiline}
 	if s.Verbatim {
-		traits.Capitalize, traits.Autocorrect = platform.CapitalizeNone, platform.AutocorrectOff
+		traits.Keyboard, traits.Capitalize, traits.Autocorrect = platform.KeyboardVerbatim, platform.CapitalizeNone, platform.AutocorrectOff
 	}
 	return platform.TextInputState{Active: true, Caret: rectF(s.Caret), Text: s.Text, Start: s.Start, End: s.End, Traits: traits}
 }
