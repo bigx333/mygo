@@ -207,6 +207,7 @@ See [Linux](distribution.md#linux).
 | `launcherAlias` | | the launcher entry's fully qualified name, as `com.example.app.MainActivity`, for an app replacing one whose launcher activity had it: launchers keep its home-screen icons and pinned shortcuts. The entry is an activity-alias of MyGo's activity, the only one the launcher shows |
 | `disableNavigationBarContrast` | `false` | let the app supply the three-button navigation bar background without Android's contrast scrim on Android 10 and later |
 | `tvBanner` | | the banner of Android TV's launcher, a 320x180dp PNG or vector drawable (`.xml`): the app then has an entry on a TV's launcher and needs no touchscreen |
+| `notificationIcon` | the launcher's icon | the small icon of the app's notifications, in the status bar and beside their titles: a square PNG of 96×96 or more on a transparent background, or a vector drawable (`.xml`) of 24dp. Android draws its shape alone, in one color, so an opaque icon shows as a filled square or circle |
 | `gradle` | | the Gradle Wrapper: `mirror`, the URL of a directory serving Gradle's distributions as services.gradle.org does, which the wrapper downloads Gradle from, and `networkTimeout`, how long it waits on that download in milliseconds (default `10000`; see [Downloads behind a slow or closed network](mobile/building.md#downloads-behind-a-slow-or-closed-network)) |
 
 See [Building and publishing for phones](mobile/building.md).

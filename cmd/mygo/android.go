@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -360,6 +361,10 @@ func androidManifest(c *Config, plugins mobilePlugins) []byte {
 		banner = "\n        android:banner=\"@drawable/mygo_tv_banner\""
 		leanback = "\n                <category android:name=\"android.intent.category.LEANBACK_LAUNCHER\" />"
 	}
+	notificationIcon := ""
+	if c.Android.NotificationIcon != "" {
+		notificationIcon = "\n        <meta-data android:name=\"dev.mygo.notificationIcon\" android:resource=\"@drawable/mygo_notification\" />"
+	}
 	theme := c.Android.windowTheme()
 	if c.Android.Splash != "" || c.Android.HideSplashIcon {
 		theme = androidSplashTheme
@@ -380,7 +385,7 @@ func androidManifest(c *Config, plugins mobilePlugins) []byte {
         android:icon="${mygoIcon}"` + banner + security + `
         android:supportsRtl="true"
         android:enableOnBackInvokedCallback="true"
-        android:theme="@style/` + theme + `">
+        android:theme="@style/` + theme + `">` + notificationIcon + `
         <activity
             android:name="dev.mygo.MyGoActivity"
             android:exported="true"
@@ -648,6 +653,37 @@ func writeTVBanner(src, res string) error {
 	})
 }
 
+// notificationIconSizes are the sizes of a notification's small icon, in
+// pixels at each density: 24dp.
+var notificationIconSizes = map[string]int{"mdpi": 24, "hdpi": 36, "xhdpi": 48, "xxhdpi": 72, "xxxhdpi": 96}
+
+// writeNotificationIcon writes the small icon of the app's notifications into
+// res as drawable/mygo_notification: a vector drawable as it is, a PNG at each
+// density.
+func writeNotificationIcon(src, res string) error {
+	data, err := os.ReadFile(src)
+	if err != nil {
+		return fmt.Errorf("android.notificationIcon: %w", err)
+	}
+	if strings.EqualFold(filepath.Ext(src), ".xml") {
+		return writeResFiles(res, map[string]string{filepath.Join("drawable", "mygo_notification.xml"): string(data)})
+	}
+	img, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		return fmt.Errorf("android.notificationIcon: %w", err)
+	}
+	// Android takes the alpha alone, and would show a filled square.
+	if o, ok := img.(interface{ Opaque() bool }); ok && o.Opaque() {
+		return fmt.Errorf("android.notificationIcon: %s has no transparent background, and Android shows an icon's shape alone", filepath.Base(src))
+	}
+	for density, size := range notificationIconSizes {
+		if err := writeIconPNG(filepath.Join(res, "drawable-"+density, "mygo_notification.png"), resize(img, size)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // androidNetworkSecurity is the network security configuration the
 // manifest names when the app may reach hosts over plain http.
 const androidNetworkSecurity = "mygo_network_security"
@@ -740,6 +776,11 @@ func (t *androidToolchain) gradle(ctx context.Context, c, dc *Config, dir, work,
 	}
 	if b := dc.Android.TVBanner; b != "" {
 		if err := writeTVBanner(dc.path(b), res); err != nil {
+			return err
+		}
+	}
+	if i := dc.Android.NotificationIcon; i != "" {
+		if err := writeNotificationIcon(dc.path(i), res); err != nil {
 			return err
 		}
 	}
@@ -1049,9 +1090,17 @@ func (s *devSession) buildAndroidDev(ctx context.Context, c, dc *Config, t *task
 // launchAndroid installs the APK and starts the app with env, its log the
 // output of the process it returns.
 func (s *devSession) launchAndroid(dc *Config, app string, env []string) (*exec.Cmd, func(), error) {
-	adb(s.device.id, "shell", "am", "force-stop", dc.Identifier).Run()
+	user, err := androidUser(s.device.id)
+	if err != nil {
+		return nil, nil, err
+	}
+	runAs, err := androidRunAs(s.device.id, dc.Identifier, user)
+	if err != nil {
+		return nil, nil, err
+	}
+	adb(s.device.id, "shell", "am", "force-stop", "--user", user, dc.Identifier).Run()
 	if lib := filepath.Join(app, "libmygoapp.so"); fileExists(lib) {
-		if err := s.pushAndroidLib(dc, lib); err != nil {
+		if err := s.pushAndroidLib(dc, runAs, lib); err != nil {
 			return nil, nil, err
 		}
 	} else {
@@ -1060,11 +1109,14 @@ func (s *devSession) launchAndroid(dc *Config, app string, env []string) (*exec.
 			return nil, nil, fmt.Errorf("adb install: %v\n%s", err, bytes.TrimSpace(out))
 		}
 		// The library of the APK, not the last one pushed.
-		adb(s.device.id, "shell", "run-as", dc.Identifier, "rm", "-rf", "files/mygo-dev").Run()
+		adb(s.device.id, "shell", runAs+" rm -rf files/mygo-dev").Run()
 	}
 	adb(s.device.id, "logcat", "-c").Run()
-	quoted := strings.ReplaceAll(strings.Join(env, "\n"), "'", `'\''`)
-	if out, err := adb(s.device.id, "shell", "am start -W -n "+dc.Identifier+"/dev.mygo.MyGoActivity --es mygo.env '"+quoted+"'").CombinedOutput(); err != nil {
+	name, err := s.pushAndroidEnv(runAs, env)
+	if err != nil {
+		return nil, nil, err
+	}
+	if out, err := adb(s.device.id, "shell", "am start -W --user "+user+" -n "+dc.Identifier+"/dev.mygo.MyGoActivity --es mygo.env "+name).CombinedOutput(); err != nil {
 		return nil, nil, fmt.Errorf("adb am start: %v\n%s", err, bytes.TrimSpace(out))
 	}
 	// The app's log: what it writes (the tag mygo) and its crashes: the Go
@@ -1072,22 +1124,78 @@ func (s *devSession) launchAndroid(dc *Config, app string, env []string) (*exec.
 	// code's (DEBUG). androidLog reads it.
 	cmd := adb(s.device.id, "logcat", "-v", "tag", "-s", "mygo:V", "Go:V", "AndroidRuntime:E", "DEBUG:V")
 	serial, id := s.device.id, dc.Identifier
-	return cmd, func() { adb(serial, "shell", "am", "force-stop", id).Run() }, nil
+	return cmd, func() { adb(serial, "shell", "am", "force-stop", "--user", user, id).Run() }, nil
 }
 
 // pushAndroidLib gives the debuggable app on the device a new library of the
 // app's Go code, which the host loads rather than its own (DevLibrary).
-func (s *devSession) pushAndroidLib(dc *Config, lib string) error {
+func (s *devSession) pushAndroidLib(dc *Config, runAs, lib string) error {
 	tmp := "/data/local/tmp/mygo-" + dc.Identifier + ".so"
 	if out, err := adb(s.device.id, "push", lib, tmp).CombinedOutput(); err != nil {
 		return fmt.Errorf("adb push: %v\n%s", err, bytes.TrimSpace(out))
 	}
 	script := "mkdir -p files/mygo-dev && rm -f files/mygo-dev/libmygoapp.so && cp " + tmp + " files/mygo-dev/libmygoapp.so && chmod 500 files/mygo-dev/libmygoapp.so"
-	if out, err := adb(s.device.id, "shell", "run-as "+dc.Identifier+" sh -c '"+script+"'").CombinedOutput(); err != nil {
+	if out, err := adb(s.device.id, "shell", runAs+" sh -c '"+script+"'").CombinedOutput(); err != nil {
 		return fmt.Errorf("adb run-as: %v\n%s", err, bytes.TrimSpace(out))
 	}
 	adb(s.device.id, "shell", "rm", "-f", tmp).Run()
 	return nil
+}
+
+// androidUser is the user of the device in front, as a number: run-as goes to the
+// first user's data unless it is told another, am to the one in front.
+func androidUser(serial string) (string, error) {
+	out, err := adb(serial, "shell", "am", "get-current-user").Output()
+	if err != nil {
+		return "", fmt.Errorf("adb am get-current-user: %w", err)
+	}
+	user := strings.TrimSpace(string(out))
+	if _, err := strconv.ParseUint(user, 10, 31); err != nil {
+		return "", fmt.Errorf("adb am get-current-user: %q is not a user", user)
+	}
+	return user, nil
+}
+
+// androidRunAs is the command that runs another as the app, in its data of the
+// user. Before Android 10, run-as finds the data of the first user alone.
+func androidRunAs(serial, id, user string) (string, error) {
+	if user == "0" {
+		return "run-as " + id, nil
+	}
+	out, err := adb(serial, "shell", "getprop", "ro.build.version.sdk").Output()
+	if err != nil {
+		return "", fmt.Errorf("adb getprop: %w", err)
+	}
+	if sdk, err := strconv.Atoi(strings.TrimSpace(string(out))); err != nil || sdk < 29 {
+		return "", errors.New("before Android 10, mygo dev runs apps for the device's first user only: switch to it")
+	}
+	return "run-as " + id + " --user " + user, nil
+}
+
+// pushAndroidEnv gives the debuggable app on the device the environment for one
+// start, in a file of its own that no other app can write, and returns the name
+// that the start has to give (DevEnvironment). The name is random, so that a file
+// that a start cut short left behind is of no use to another.
+func (s *devSession) pushAndroidEnv(runAs string, env []string) (string, error) {
+	for _, e := range env {
+		if strings.ContainsAny(e, "\r\n") {
+			name, _, _ := strings.Cut(e, "=")
+			return "", fmt.Errorf("the environment variable %q has a line break, which an Android app can't be started with", name)
+		}
+	}
+	id := make([]byte, 16)
+	rand.Read(id)
+	name := hex.EncodeToString(id)
+	// Under its name once it is whole.
+	const dir = "no_backup/mygo-env"
+	file := dir + "/" + name
+	script := "rm -rf " + dir + " && mkdir -p " + dir + " && cat > " + file + ".new && mv " + file + ".new " + file
+	cmd := adb(s.device.id, "shell", runAs+" sh -c '"+script+"'")
+	cmd.Stdin = strings.NewReader(strings.Join(env, "\n"))
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return "", fmt.Errorf("adb run-as: %v\n%s", err, bytes.TrimSpace(out))
+	}
+	return name, nil
 }
 
 // androidHostKey hashes what an APK holds besides the app's Go code: the host's
@@ -1129,6 +1237,11 @@ func androidHostKey(c, dc *Config, dir string) (string, error) {
 			if err := hashIfExists(h, f); err != nil {
 				return "", err
 			}
+		}
+	}
+	if i := dc.Android.NotificationIcon; i != "" {
+		if err := hashIfExists(h, dc.path(i)); err != nil {
+			return "", err
 		}
 	}
 	res, err := dc.appResources("android", "arm64")

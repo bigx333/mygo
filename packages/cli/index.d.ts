@@ -498,6 +498,13 @@ export interface AndroidConfig {
    * (LEANBACK_LAUNCHER), and needs no touchscreen.
    */
   tvBanner?: string;
+  /**
+   * The small icon of the app's notifications, in the status bar and beside
+   * their titles: a square PNG of 96x96 or more on a transparent background, or
+   * a vector drawable (`.xml`) of 24dp. Android draws its shape alone, in one
+   * color (default: the launcher's icon).
+   */
+  notificationIcon?: string;
   /** The Gradle Wrapper the build runs, which downloads Gradle on the first build. */
   gradle?: AndroidGradle;
 }

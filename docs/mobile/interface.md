@@ -245,7 +245,7 @@ tests: text differs from one to another.
 
 `MYGO_FRAME_STATS=1` logs frames slower than 8 ms, with what took the time, also
 on phones: `SIMCTL_CHILD_MYGO_FRAME_STATS=1` for a simulator, and on Android
-`adb shell am start ... --es mygo.env MYGO_FRAME_STATS=1`.
+in [the environment of a debug build](../plugins/automation.md#on-phones).
 
 End-to-end tests drive the running app from another process, on simulators and
 devices alike, with [the automation plugin](../plugins/automation.md#on-phones): they

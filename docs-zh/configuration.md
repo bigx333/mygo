@@ -192,6 +192,7 @@ export default defineConfig({
 | `v1Signing` | `false` | 同时用 JAR 签名（v1）为 APK 签名，有些手机的安装程序仍要求这种签名 |
 | `launcherAlias` | | 启动器入口的完整类名，如 `com.example.app.MainActivity`，用于替换一个启动 activity 用这个名字的应用：启动器上的图标和固定的快捷方式得以保留。入口是 MyGo 的 activity 的 activity-alias，启动器只显示它一个 |
 | `tvBanner` | | Android TV 启动器上的横幅，320x180dp 的 PNG 或矢量图（`.xml`）：设了它，应用会出现在电视的启动器上，也不再要求触摸屏 |
+| `notificationIcon` | 启动器图标 | 应用通知的小图标，显示在状态栏和通知标题旁：96×96 或更大、背景透明的正方形 PNG，或 24dp 的矢量图（`.xml`）。Android 只用一种颜色画出它的形状，所以不透明的图标会显示为实心的方块或圆 |
 
 见[为手机构建和发布](mobile/building.md)。
 

@@ -125,7 +125,7 @@ object HostImpl : HostCalls {
         startGo(c, null)
     }
 
-    /** Starts Go once per process, with the environment a launch passes (mygo dev). */
+    /** Starts Go once per process, with the environment that intent names (mygo dev). */
     fun startGo(a: Context, intent: Intent?) {
         if (started) return
         started = true
@@ -173,14 +173,9 @@ object HostImpl : HostCalls {
         Os.setenv("XDG_CONFIG_HOME", files, true)
         Os.setenv("XDG_CACHE_HOME", cache, true)
         Os.setenv("TMPDIR", cache, true)
-        // Only mygo dev's, in a debug build: the Activity is exported, and any
-        // app could otherwise set a proxy for this one's traffic.
-        val debuggable = a.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
-        if (debuggable) {
-            intent?.getStringExtra("mygo.env")?.split('\n')?.forEach { line ->
-                val i = line.indexOf('=')
-                if (i > 0) Os.setenv(line.substring(0, i), line.substring(i + 1), true)
-            }
+        for (line in DevEnvironment.take(a, intent?.getStringExtra("mygo.env"))) {
+            val i = line.indexOf('=')
+            if (i > 0) Os.setenv(line.substring(0, i), line.substring(i + 1), true)
         }
         registerPlugins()
         // The first launch of a version copies the app's resources, which may
@@ -921,7 +916,7 @@ object HostImpl : HostCalls {
         val open = Intent(app, MyGoActivity::class.java).putExtra("mygo.notification", id).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val pi = PendingIntent.getActivity(app, id.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val b = android.app.Notification.Builder(app, channel)
-            .setSmallIcon(app.applicationInfo.icon)
+            .setSmallIcon(notificationIcon(app))
             .setContentTitle(c.title)
             .setContentText(c.body)
             // Expanded, it shows the whole text, which is otherwise cut to a line or two.

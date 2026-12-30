@@ -468,6 +468,12 @@ type Android struct {
 	// declares LEANBACK_LAUNCHER, and leanback and a touchscreen as not
 	// required, so TVs install it from a store too; phones are unchanged.
 	TVBanner string `json:"tvBanner"`
+	// NotificationIcon is the small icon of the app's notifications, in the
+	// status bar and beside their titles: a square PNG of 96x96 or more on a
+	// transparent background, or a vector drawable (.xml) of 24dp. Android
+	// draws its shape alone, in one color. Default: the launcher's icon,
+	// which shows as a filled shape where it is opaque.
+	NotificationIcon string `json:"notificationIcon"`
 	// Gradle configures the Gradle Wrapper the build runs, which downloads
 	// Gradle itself on its first build.
 	Gradle AndroidGradle `json:"gradle"`
@@ -821,6 +827,11 @@ func (c *Config) validateMobile() error {
 	if b := c.Android.TVBanner; b != "" {
 		if ext := strings.ToLower(filepath.Ext(b)); ext != ".png" && ext != ".xml" {
 			return fmt.Errorf("android.tvBanner: %q is not a PNG or a vector drawable (.xml)", b)
+		}
+	}
+	if i := c.Android.NotificationIcon; i != "" {
+		if ext := strings.ToLower(filepath.Ext(i)); ext != ".png" && ext != ".xml" {
+			return fmt.Errorf("android.notificationIcon: %q is not a PNG or a vector drawable (.xml)", i)
 		}
 	}
 	if c.Android.Splash != "" {

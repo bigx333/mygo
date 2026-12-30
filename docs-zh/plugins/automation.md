@@ -47,12 +47,17 @@ iOS 模拟器与 Mac 共享文件，通过 `simctl` 接收环境变量：
 SIMCTL_CHILD_MYGO_AUTOMATION=/tmp/app.sock xcrun simctl launch booted com.example.app
 ```
 
-Android 上应用的文件 adb 访问不到：用 `@` 指定抽象命名空间中的套接字，再把一个端口转发过去。调试构建在启动时接收环境变量：
+Android 上应用的文件 adb 访问不到：用 `@` 指定抽象命名空间中的套接字，再把一个端口转发过去。调试构建（`mygo build -debug` 的构建也是）从自己目录中的一个文件读取一次启动所用的环境变量，每行一个；adb 可以写入它，其他应用不能。启动时指明文件名，即 32 位随机的十六进制数字：
 
 ```sh
-adb shell "am start -n com.example.app/dev.mygo.MyGoActivity --es mygo.env 'MYGO_AUTOMATION=@app'"
+adb shell am force-stop --user 0 com.example.app
+name=$(openssl rand -hex 16)
+adb shell "run-as com.example.app sh -c 'mkdir -p no_backup/mygo-env && echo MYGO_AUTOMATION=@app > no_backup/mygo-env/$name'"
+adb shell am start --user 0 -n com.example.app/dev.mygo.MyGoActivity --es mygo.env $name
 adb forward tcp:9000 localabstract:app
 ```
+
+以上命令针对设备的第一个用户，即 0。针对其他用户时，先让该用户处于前台，用 `adb shell am get-current-user` 得到编号，把它传给两个 `am` 命令，并写成 `run-as com.example.app --user <编号>`，这需要 Android 10 或更高版本。
 
 通过数据线连接的设备使用端口：通过 `devicectl device process launch --environment-variables` 传入 `MYGO_AUTOMATION=tcp::9000`，地址是设备隧道的地址（见 `devicectl device info details`），`mygo-automation open --socket 'tcp:[<address>]:9000'` 可以连上它，就像通过 `adb forward` 连上 `tcp:localhost:9000` 一样。手机所在网络上的任何人都能访问这个端口，所以只在你信任他们的地方使用。输入事件加上 `"touch": true` 即可像手指一样操作。
 

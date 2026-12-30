@@ -103,6 +103,9 @@ func listBuildInputs(c *Config) (*buildInputs, error) {
 	if a := c.Android.AdaptiveIcon; a != nil {
 		in.files = append(in.files, c.path(a.Foreground))
 	}
+	if i := c.Android.NotificationIcon; i != "" {
+		in.files = append(in.files, c.path(i))
+	}
 	if l := c.IOS.LaunchScreen; l != nil && l.Image != "" {
 		in.files = append(in.files, c.path(l.Image))
 	}

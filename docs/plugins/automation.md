@@ -82,13 +82,23 @@ SIMCTL_CHILD_MYGO_AUTOMATION=/tmp/app.sock xcrun simctl launch booted com.exampl
 ```
 
 An app's files on Android are out of adb's reach: name a socket in the abstract
-namespace, with `@`, and forward a port to it. The debug build takes the
-environment with its launch:
+namespace, with `@`, and forward a port to it. A debug build, which
+one of `mygo build -debug` is too, takes the environment for one start, a
+variable a line, from a file in its own folder, which adb can write and other
+apps can't. The start names the file, with 32 random hexadecimal digits:
 
 ```sh
-adb shell "am start -n com.example.app/dev.mygo.MyGoActivity --es mygo.env 'MYGO_AUTOMATION=@app'"
+adb shell am force-stop --user 0 com.example.app
+name=$(openssl rand -hex 16)
+adb shell "run-as com.example.app sh -c 'mkdir -p no_backup/mygo-env && echo MYGO_AUTOMATION=@app > no_backup/mygo-env/$name'"
+adb shell am start --user 0 -n com.example.app/dev.mygo.MyGoActivity --es mygo.env $name
 adb forward tcp:9000 localabstract:app
 ```
+
+This is for the device's first user, 0. For another one, whose number
+`adb shell am get-current-user` prints while it is in front, give that number to
+both `am` commands and write `run-as com.example.app --user <number>`, which takes
+Android 10 or later.
 
 A device on a cable takes a port, `MYGO_AUTOMATION=tcp::9000` through `devicectl device process launch --environment-variables`, at the address of its tunnel (`devicectl device info details`), which `mygo-automation open --socket 'tcp:[<address>]:9000'` reaches, as it does `tcp:localhost:9000` through `adb forward`. Anyone on the phone's networks can reach that port, so use it where you trust them. Input events take `"touch": true` to act as a finger's.
 

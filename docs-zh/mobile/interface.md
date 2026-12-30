@@ -136,7 +136,7 @@ func TestCard(t *testing.T) {
 
 用 `MYGO_UPDATE_GOLDEN=1` 运行即可写入这些图片，要在运行测试的平台上写入：不同平台的文本渲染不同。
 
-`MYGO_FRAME_STATS=1` 记录慢于 8 毫秒的帧，以及耗时所在，在手机上也一样：模拟器用 `SIMCTL_CHILD_MYGO_FRAME_STATS=1`，Android 上用 `adb shell am start ... --es mygo.env MYGO_FRAME_STATS=1`。
+`MYGO_FRAME_STATS=1` 记录慢于 8 毫秒的帧，以及耗时所在，在手机上也一样：模拟器用 `SIMCTL_CHILD_MYGO_FRAME_STATS=1`，Android 上写入[调试构建的环境变量](../plugins/automation.md#在手机上)。
 
 端到端测试从另一个进程驱动运行中的应用，在模拟器和设备上都一样，使用[自动化插件](../plugins/automation.md#在手机上)：读取屏幕上的元素，对它们操作，发送手指和文本，截取屏幕，并等待画面稳定。
 

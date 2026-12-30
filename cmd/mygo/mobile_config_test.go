@@ -63,6 +63,7 @@ func TestMobileConfigValidate(t *testing.T) {
 		`{"android": {"splash": "#12345g"}}`:                                      "splash",
 		`{"android": {"launcherAlias": ".MainActivity"}}`:                         "launcherAlias",
 		`{"android": {"tvBanner": "banner.jpg"}}`:                                 "tvBanner",
+		`{"android": {"notificationIcon": "icon.jpg"}}`:                           "notificationIcon",
 		`{"android": {"gradle": {"mirror": "mirrors.example.com/gradle"}}}`:       "gradle.mirror",
 		`{"android": {"gradle": {"networkTimeout": -1}}}`:                         "gradle.networkTimeout",
 	} {
@@ -76,7 +77,7 @@ func TestMobileConfigValidate(t *testing.T) {
 	writeBytes(t, filepath.Join(dir, jsonConfig), []byte(`{
 		"ios": {"associatedDomains": ["example.com", "webcredentials:example.com", "applinks:*.example.com?mode=developer"],
 			"launchScreen": {"background": "#102030"}, "backgroundModes": ["audio"]},
-		"android": {"appLinks": ["example.com", "*.example.org", "example.net/s", "example.net/open/app"], "splash": "#fff", "launcherAlias": "com.example.old.MainActivity", "tvBanner": "tv.png", "cleartextLocalhost": true,
+		"android": {"appLinks": ["example.com", "*.example.org", "example.net/s", "example.net/open/app"], "splash": "#fff", "launcherAlias": "com.example.old.MainActivity", "tvBanner": "tv.png", "notificationIcon": "note.png", "cleartextLocalhost": true,
 			"gradle": {"mirror": "https://mirrors.example.com/gradle/", "networkTimeout": 60000},
 			"adaptiveIcon": {"foreground": "fg.png", "background": "#102030"}}
 	}`))
@@ -876,6 +877,74 @@ func TestAndroidTVBanner(t *testing.T) {
 	}
 	if b, err := os.ReadFile(filepath.Join(dir, "res", "drawable", "mygo_tv_banner.xml")); err != nil || string(b) != "<vector/>" {
 		t.Errorf("%q, %v", b, err)
+	}
+}
+
+// android.notificationIcon is a drawable the manifest names for the host.
+func TestAndroidNotificationIcon(t *testing.T) {
+	const name = "dev.mygo.notificationIcon"
+	if m := string(androidManifest(&Config{}, nil)); strings.Contains(m, name) {
+		t.Errorf("without an icon:\n%s", m)
+	}
+	m := string(androidManifest(&Config{Android: Android{NotificationIcon: "note.png"}}, nil))
+	tag := `<meta-data android:name="` + name + `" android:resource="@drawable/mygo_notification" />`
+	if i := strings.Index(m, tag); i < strings.Index(m, "<application") || i > strings.Index(m, "<activity") {
+		t.Errorf("%s is not in <application>:\n%s", tag, m)
+	}
+	if kt, err := fs.ReadFile(androidHost.Files, "mygo/src/main/java/dev/mygo/NotificationIcon.kt"); err != nil || !strings.Contains(string(kt), `"`+name+`"`) {
+		t.Errorf("the host does not read %s: %v", name, err)
+	}
+
+	dir := t.TempDir()
+	vector := filepath.Join(dir, "Note.XML")
+	writeBytes(t, vector, []byte("<vector/>"))
+	if err := writeNotificationIcon(vector, filepath.Join(dir, "vector")); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, "vector", "drawable", "mygo_notification.xml")); err != nil || string(b) != "<vector/>" {
+		t.Errorf("%q, %v", b, err)
+	}
+
+	img := image.NewNRGBA(image.Rect(0, 0, 96, 96))
+	for y := 24; y < 72; y++ {
+		for x := 24; x < 72; x++ {
+			img.SetNRGBA(x, y, color.NRGBA{A: 255})
+		}
+	}
+	src := filepath.Join(dir, "note.png")
+	if err := writeIconPNG(src, img); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeNotificationIcon(src, filepath.Join(dir, "png")); err != nil {
+		t.Fatal(err)
+	}
+	for density, size := range map[string]int{"mdpi": 24, "xhdpi": 48, "xxxhdpi": 96} {
+		b, err := os.ReadFile(filepath.Join(dir, "png", "drawable-"+density, "mygo_notification.png"))
+		if err != nil {
+			t.Error(err)
+			continue
+		}
+		got, err := png.Decode(bytes.NewReader(b))
+		if err != nil {
+			t.Error(err)
+			continue
+		}
+		_, _, _, edge := got.At(0, 0).RGBA()
+		_, _, _, middle := got.At(size/2, size/2).RGBA()
+		if got.Bounds().Dx() != size || edge != 0 || middle != 0xffff {
+			t.Errorf("%s: %v, alpha %x at the edge, %x in the middle", density, got.Bounds(), edge, middle)
+		}
+	}
+
+	// A filled square is all Android would show of it.
+	for i := range img.Pix {
+		img.Pix[i] = 255
+	}
+	if err := writeIconPNG(src, img); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeNotificationIcon(src, filepath.Join(dir, "opaque")); err == nil || !strings.Contains(err.Error(), "transparent") {
+		t.Errorf("an opaque icon: %v", err)
 	}
 }
 

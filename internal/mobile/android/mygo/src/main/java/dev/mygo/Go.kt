@@ -22,6 +22,32 @@ object DevLibrary {
     }
 }
 
+/**
+ * The environment mygo dev starts a debuggable app with. adb writes it with
+ * run-as into a file of the app's own, a variable a line, and the Intent that
+ * starts the app says which file. The Activity is exported, so an Intent may come
+ * from any app: it gives a name alone, a random one that no other app knows.
+ */
+object DevEnvironment {
+    private val NAME = Regex("[0-9a-f]{32}")
+
+    /** The lines of the file with this name. No start leaves a file for the next. */
+    fun take(c: Context, name: String?): List<String> {
+        if (c.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE == 0) return emptyList()
+        // Not in filesDir, which backups hold.
+        val dir = java.io.File(c.noBackupFilesDir, "mygo-env")
+        return try {
+            val f = if (name != null && NAME.matches(name)) java.io.File(dir, name) else null
+            if (f != null && f.isFile) f.readLines() else emptyList()
+        } catch (e: java.io.IOException) {
+            android.util.Log.w("mygo", "mygo-env: ${e.message}")
+            emptyList()
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+}
+
 /** The Go library's native methods (jni_android.c in internal/mobile). */
 object MyGoNative {
     init {

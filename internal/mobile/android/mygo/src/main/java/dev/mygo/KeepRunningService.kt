@@ -32,7 +32,7 @@ class KeepRunningService : Service() {
         // A tap brings the app back.
         val open = Intent(this, MyGoActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val n = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(applicationInfo.icon)
+            .setSmallIcon(notificationIcon(this))
             .setContentTitle(name)
             .setContentText(intent?.getStringExtra(REASON).orEmpty())
             .setContentIntent(PendingIntent.getActivity(this, ID, open, PendingIntent.FLAG_IMMUTABLE))
