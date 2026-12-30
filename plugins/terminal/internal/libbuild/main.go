@@ -6,6 +6,9 @@
 //
 //	go generate ./plugins/terminal
 //
+// With -only android, it builds Android's libraries alone, which needs the NDK
+// ($ANDROID_NDK_HOME), and keeps the rest of mygo-plugin.json.
+//
 // With -themes, it only writes the themes, which needs no Zig.
 //
 // The files go into plugins/terminal/build, to publish as the assets of the
@@ -59,6 +62,7 @@ func main() {
 	src := flag.String("src", "", "a checkout of Ghostty, at the commit (cloned into the user's cache when empty)")
 	out := flag.String("out", "build", "the directory of the libraries")
 	release := flag.String("release", "https://github.com/egoist/mygo/releases/download/libghostty-vt-"+commit[:12], "the URL of the release hosting the libraries")
+	only := flag.String("only", "", "build the targets of this GOOS alone, and leave the others in mygo-plugin.json as they are")
 	themes := flag.Bool("themes", false, "only write the themes")
 	flag.Parse()
 	if *themes {
@@ -72,7 +76,13 @@ func main() {
 		log.Fatal(err)
 	}
 	files := map[string]map[string]string{}
+	if *only != "" {
+		files = published()
+	}
 	for _, t := range targets {
+		if *only != "" && t.goos != *only {
+			continue
+		}
 		prefix, err := os.MkdirTemp("", "libghostty-vt-")
 		if err != nil {
 			log.Fatal(err)
@@ -104,7 +114,29 @@ func main() {
 		log.Fatal(err)
 	}
 	log.Printf("wrote mygo-plugin.json; publish %s as the assets of %s", *out, *release)
-	writeThemes(*src)
+	if *only == "" {
+		writeThemes(*src)
+	}
+}
+
+// published returns the files that mygo-plugin.json names now.
+func published() map[string]map[string]string {
+	data, err := os.ReadFile("mygo-plugin.json")
+	if err != nil {
+		log.Fatal(err)
+	}
+	var manifest struct {
+		Libraries []struct {
+			Files map[string]map[string]string `json:"files"`
+		} `json:"libraries"`
+	}
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		log.Fatal(err)
+	}
+	if len(manifest.Libraries) != 1 {
+		log.Fatalf("mygo-plugin.json names %d libraries, want 1", len(manifest.Libraries))
+	}
+	return manifest.Libraries[0].Files
 }
 
 // checkout returns a checkout of Ghostty at the commit in the user's
